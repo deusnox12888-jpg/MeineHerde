@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meine Herde – Datenbank &amp; Sync</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display (elegant serif for headings) & Inter (clean UI) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'serif'],
+                    },
+                    colors: {
+                        stall: {
+                            bg: '#F7F3EC',       // Warmes Creme/Beige
+                            card: '#FFFFFF',     // Helles Kartenweiß
+                            surface: '#EFE8DC',  // Sanftes Sand-Beige
+                            border: '#DDD2C0',   // Feine Holz-/Sand-Linie
+                            forest: '#2F4838',   // Tiefes Waldgrün
+                            forestLight: '#3F5E4A',
+                            forestSoft: '#E3ECE5',
+                            wood: '#6B4E37',     // Warmes Holzbraun
+                            woodLight: '#8C6B50',
+                            gold: '#C49A45',     // Messing/Gold für Favoriten & Max-Level
+                            goldSoft: '#F9F1DF',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F7F3EC;
+            color: #2B241E;
+        }
+        /* Dezente Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F7F3EC;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D0C3AE;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #B5A58C;
+        }
+        .card-hover {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -8px rgba(47, 72, 56, 0.12);
+        }
+        .modal-backdrop {
+            background-color: rgba(34, 28, 22, 0.55);
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-stall-forest selection:text-white">
+
+    <!-- Header -->
+    <header class="bg-stall-forest text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-stall-gold/20 border border-stall-gold/40 flex items-center justify-center text-stall-gold shrink-0">
+                        <!-- Hufeisen / Pferde-Emblem SVG -->
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3c-4.5 0-8 3.5-8 8 0 3.2 1.8 6 4.5 7.4l1-2.2C7.8 15.2 6.5 13.3 6.5 11c0-3 2.5-5.5 5.5-5.5s5.5 2.5 5.5 5.5c0 2.3-1.3 4.2-3 5.2l1 2.2C18.2 17 20 14.2 20 11c0-4.5-3.5-8-8-8z"/>
+                            <circle cx="8.5" cy="9" r="0.6" fill="currentColor"/>
+                            <circle cx="15.5" cy="9" r="0.6" fill="currentColor"/>
+                            <circle cx="7.5" cy="13" r="0.6" fill="currentColor"/>
+                            <circle cx="16.5" cy="13" r="0.6" fill="currentColor"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="font-serif text-xl sm:text-2xl font-bold tracking-wide text-white">Meine Herde</h1>
+                        <p class="text-xs sm:text-sm text-emerald-100/80">Persönliche Pferde-Datenbank &amp; Google Sheets Sync</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+                    <button onclick="openSyncModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-medium border border-white/15 transition cursor-pointer">
+                        <i data-lucide="sheet" class="w-4 h-4 text-emerald-300"></i>
+                        <span>Google Sheets Sync</span>
+                    </button>
+                    <button onclick="openHorseModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-stall-gold hover:bg-[#b58b38] text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Neues Pferd</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hauptbereich -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Statistik-Leiste -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-stall-card rounded-2xl border border-stall-border p-4 flex items-center gap-4 shadow-sm">
+                <div class="w-12 h-12 rounded-xl bg-stall-forestSoft text-stall-forest flex items-center justify-center shrink-0">
+                    <i data-lucide="layout-grid" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium uppercase tracking-wider text-stall-woodLight">Gesamt in der Herde</p>
+                    <p class="text-2xl font-bold text-stall-forest" id="statTotal">0</p>
+                </div>
+            </div>
+
+            <div class="bg-stall-card rounded-2xl border border-stall-border p-4 flex items-center gap-4 shadow-sm">
+                <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="heart" class="w-6 h-6 fill-rose-500 text-rose-500"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium uppercase tracking-wider text-stall-woodLight">Favoriten</p>
+                    <p class="text-2xl font-bold text-stall-forest" id="statFavorites">0</p>
+                </div>
+            </div>
+
+            <div class="bg-stall-card rounded-2xl border border-stall-border p-4 flex items-center gap-4 shadow-sm">
+                <div class="w-12 h-12 rounded-xl bg-stall-goldSoft text-stall-gold flex items-center justify-center shrink-0">
+                    <i data-lucide="award" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-medium uppercase tracking-wider text-stall-woodLight">Max-Level (15)</p>
+                    <p class="text-2xl font-bold text-stall-forest" id="statMaxLevel">0</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Such- & Filterleiste -->
+        <section class="bg-stall-card rounded-2xl border border-stall-border p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-col lg:flex-row gap-3">
+                <!-- Suche -->
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-stall-woodLight absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input
+                        type="text"
+                        id="searchInput"
+                        oninput="renderHorses()"
+                        placeholder="Suche nach Name, Rasse, Farbe oder Geschlecht..."
+                        class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-stall-bg border border-stall-border text-sm focus:outline-none focus:ring-2 focus:ring-stall-forest/30 focus:border-stall-forest transition"
+                    >
+                </div>
+
+                <!-- Dropdown-Filter -->
+                <div class="grid grid-cols-2 sm:flex gap-2.5">
+                    <select id="filterBreed" onchange="renderHorses()" class="px-3 py-2.5 rounded-xl bg-stall-bg border border-stall-border text-sm text-stone-700 focus:outline-none focus:ring-2 focus:ring-stall-forest/30 cursor-pointer">
+                        <option value="">Alle Rassen</option>
+                    </select>
+
+                    <select id="filterGender" onchange="renderHorses()" class="px-3 py-2.5 rounded-xl bg-stall-bg border border-stall-border text-sm text-stone-700 focus:outline-none focus:ring-2 focus:ring-stall-forest/30 cursor-pointer">
+                        <option value="">Alle Geschlechter</option>
+                        <option value="Stute">♀ Stute</option>
+                        <option value="Hengst">♂ Hengst</option>
+                        <option value="Wallach">⚲ Wallach</option>
+                    </select>
+
+                    <select id="filterGen" onchange="renderHorses()" class="px-3 py-2.5 rounded-xl bg-stall-bg border border-stall-border text-sm text-stone-700 focus:outline-none focus:ring-2 focus:ring-stall-forest/30 cursor-pointer col-span-2 sm:col-span-1">
+                        <option value="">Alle Generationen</option>
+                        <option value="Gen 1">Gen 1</option>
+                        <option value="Gen 2">Gen 2</option>
+                        <option value="Gen 3">Gen 3</option>
+                        <option value="Gen 3.5">Gen 3.5</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Toggle-Chips & Ansichtswechsel -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-stall-surface">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="toggleFavBtn" onclick="toggleQuickFilter('fav')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stall-border bg-stall-bg text-stall-wood hover:border-rose-300 transition cursor-pointer">
+                        <i data-lucide="heart" class="w-3.5 h-3.5"></i>
+                        <span>Nur Favoriten</span>
+                    </button>
+                    <button id="toggleMaxBtn" onclick="toggleQuickFilter('max')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stall-border bg-stall-bg text-stall-wood hover:border-stall-gold transition cursor-pointer">
+                        <i data-lucide="award" class="w-3.5 h-3.5"></i>
+                        <span>Nur Max-Level</span>
+                    </button>
+                    <button onclick="resetFilters()" id="resetFilterBtn" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium text-stall-woodLight hover:text-stall-forest cursor-pointer">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        <span>Filter zurücksetzen</span>
+                    </button>
+                </div>
+
+                <!-- Ansicht umschalten: Karten vs. Tabelle -->
+                <div class="inline-flex items-center bg-stall-surface p-1 rounded-xl border border-stall-border">
+                    <button id="viewCardsBtn" onclick="setViewMode('cards')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-white text-stall-forest shadow-sm transition cursor-pointer">
+                        <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+                        <span>Karten</span>
+                    </button>
+                    <button id="viewTableBtn" onclick="setViewMode('table')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold text-stall-woodLight hover:text-stall-forest transition cursor-pointer">
+                        <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                        <span>Tabelle</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Ergebnis-Zähler -->
+        <div class="flex items-center justify-between text-xs text-stall-woodLight px-1">
+            <span id="resultCount">Lade Pferde...</span>
+            <span id="lastSyncInfo" class="hidden sm:inline">Lokal im Browser gespeichert</span>
+        </div>
+
+        <!-- Kartenansicht -->
+        <section id="cardsView" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></section>
+
+        <!-- Tabellenansicht -->
+        <section id="tableView" class="hidden bg-stall-card rounded-2xl border border-stall-border shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-stall-surface/70 text-stall-wood border-b border-stall-border text-xs uppercase tracking-wider">
+                        <tr>
+                            <th class="py-3.5 px-4 font-semibold w-12 text-center">Fav</th>
+                            <th class="py-3.5 px-4 font-semibold">Pferd</th>
+                            <th class="py-3.5 px-4 font-semibold">Geschlecht</th>
+                            <th class="py-3.5 px-4 font-semibold">Rasse</th>
+                            <th class="py-3.5 px-4 font-semibold">Farbe</th>
+                            <th class="py-3.5 px-4 font-semibold">Generation</th>
+                            <th class="py-3.5 px-4 font-semibold">Level</th>
+                            <th class="py-3.5 px-4 font-semibold text-right">Aktionen</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-stall-surface"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Leerer Zustand -->
+        <section id="emptyState" class="hidden bg-stall-card rounded-2xl border border-dashed border-stall-border py-14 px-6 text-center">
+            <div class="w-16 h-16 rounded-full bg-stall-surface text-stall-woodLight flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="search-x" class="w-8 h-8"></i>
+            </div>
+            <h3 class="font-serif text-xl font-bold text-stall-forest mb-1">Keine Pferde gefunden</h3>
+            <p class="text-sm text-stall-woodLight max-w-md mx-auto mb-5">Passe deine Suchbegriffe oder Filter an, oder füge ein neues Pferd zu deiner Herde hinzu.</p>
+            <button onclick="resetFilters()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-stall-forest text-white text-sm font-medium hover:bg-stall-forestLight transition cursor-pointer">
+                <span>Alle Pferde anzeigen</span>
+            </button>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-stall-border bg-stall-surface/40 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stall-woodLight">
+            <p>Meine Herde &bull; Automatische Speicherung im Browser (<code class="bg-stall-surface px-1.5 py-0.5 rounded">localStorage</code>)</p>
+            <p>Kompatibel mit Google Sheets CSV-Export &amp; Import</p>
+        </div>
+    </footer>
+
+    <!-- Modal: Pferd hinzufügen / bearbeiten -->
+    <div id="horseModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+        <div class="bg-stall-card w-full max-w-lg rounded-2xl border border-stall-border shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 bg-stall-surface/60 border-b border-stall-border flex items-center justify-between">
+                <h2 id="horseModalTitle" class="font-serif text-xl font-bold text-stall-forest">Neues Pferd hinzufügen</h2>
+                <button onclick="closeHorseModal()" class="p-1.5 rounded-lg text-stall-woodLight hover:bg-stall-surface hover:text-stall-forest transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="horseForm" onsubmit="saveHorse(event)" class="p-6 space-y-4 overflow-y-auto">
+                <input type="hidden" id="horseId">
+
+                <!-- Vorschau -->
+                <div class="relative h-36 rounded-xl overflow-hidden border border-stall-border bg-stall-surface flex items-center justify-center" id="formImagePreviewBox">
+                    <!-- Live Vorschau wird per JS befüllt -->
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-stall-wood mb-1">Name *</label>
+                        <input type="text" id="fieldName" required placeholder="z. B. Midnight Star" class="w-full px-3.5 py-2 rounded-xl bg-stall-bg border border-stall-border text-sm focus:outline-none focus:ring-2 focus:ring-stall-forest/30">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-stall-wood mb-1">Rasse *</label>
+                        <input type="text" id="fieldBreed" required list="breedSuggestions" placeholder="z. B. Friese" class="w-full px-3.5 py-2 rounded-xl bg-stall-bg border border-stall-border text-sm focus:outline-none focus:ring-2 focus:ring-stall-forest/30">
+                        <datalist id="breedSuggestions">
+                            <option value="Jorviksches Warmblut">
+                            <option value="Friese">
+                            <option value="Isländer">
+                            <option value="Haflinger">
+                            <option value="Andalusier">
+                            <option value="Araber">
+                            <option value="Shire Horse">
+                            <option value="Connemara">
+                            <option value="Quarter Horse">
+                            <option value="Lusitano">
+                            <option value="Lipizzaner">
+                            <option value="Mustang">
+                        </datalist>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-stall-wood mb-1">Farbe / Fellfarbe *</label>
+                        <input type="text" id="fieldColor" required oninput="updateFormPreview()" list="colorSuggestions" placeholder="z. B. Rappe, Brauner, Schimmel" class="w-full px-3.5 py-2 rounded-xl bg-stall-bg border border-stall-border text-sm focus:outline-none focus:ring-2 focus:ring-stall-forest/30">
+                        <datalist id="colorSuggestions">
+                            <option value="Rappe">
+                            <option value="Brauner">
+                            <option value="Dunkelbrauner">
+                            <option value="Fuchs">
+                            <option value="Schimmel">
+                            <option value="Apfelschimmel">
+                            <option value="Palomino">
+                            <option value="Falbe">
+                            <option value="Schecke">
+                            <option value="Cremello">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-stall-wood mb-1">Geschlecht *</label>
+                        <select id="fieldGender" required class="w-full px-3.5 py-2 rounded-xl bg-stall-bg border border-stall-border text-sm focus:outline-none focus:ring-2 focus:ring-stall-forest/30">
+                            <option value="Stute">♀ Stute</option>
+                            <option value="Hengst">♂ Hengst</option>
+                            <option value="Wallach">⚲ Wallach</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-stall-wood mb-1">Generation</label>
+                        <select id="fieldGen" class="w-full px-3.5 py-2 rounded-xl bg-stall-bg border border-stall-border text-sm focus:outline-none focus:ring-2 focus:ring-stall-forest/30">
+                            <option value="Gen 3">Gen 3</option>
+                            <option value="Gen 3.5">Gen 3.5</option>
+                            <option value="Gen 2">Gen 2</option>
+                            <option value="Gen 1">Gen 1</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-stall-wood mb-1">Bild-URL <span class="text-stall-woodLight font-normal normal-case">(optional)</span></label>
+                        <input type="url" id="fieldImageUrl" oninput="updateFormPreview()" placeholder="https://beispiel.de/pferd.jpg" class="w-full px-3.5 py-2 rounded-xl bg-stall-bg border border-stall-border text-sm focus:outline-none focus:ring-2 focus:ring-stall-forest/30">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center bg-stall-surface/50 p-3.5 rounded-xl border border-stall-border">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-stall-wood mb-1">Level (1–15)</label>
+                        <input type="number" id="fieldLevel" min="1" max="15" value="1" oninput="handleLevelInput()" class="w-full px-3 py-1.5 rounded-lg bg-white border border-stall-border text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-stall-forest/30">
+                    </div>
+                    <div class="space-y-2 pt-1 sm:pt-4">
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="fieldMaxLevel" onchange="handleMaxLevelCheckbox()" class="w-4 h-4 rounded text-stall-gold focus:ring-stall-gold accent-[#C49A45]">
+                            <span class="text-sm font-medium text-stall-forest">Max-Level erreicht (15)</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="fieldFavorite" class="w-4 h-4 rounded accent-rose-500">
+                            <span class="text-sm font-medium text-stall-forest">Als Favorit markieren</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-stall-surface">
+                    <button type="button" onclick="closeHorseModal()" class="px-4 py-2 rounded-xl bg-stall-surface hover:bg-stall-border/70 text-stall-wood text-sm font-medium transition cursor-pointer">Abbrechen</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-stall-forest hover:bg-stall-forestLight text-white text-sm font-semibold shadow-sm transition cursor-pointer">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Google Sheets Sync & CSV Import/Export -->
+    <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+        <div class="bg-stall-card w-full max-w-xl rounded-2xl border border-stall-border shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 bg-stall-forest text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="sheet" class="w-5 h-5 text-emerald-300"></i>
+                    <h2 class="font-serif text-xl font-bold">Google Sheets Sync</h2>
+                </div>
+                <button onclick="closeSyncModal()" class="p-1.5 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 overflow-y-auto text-sm">
+                <!-- Info Box Spalten -->
+                <div class="bg-stall-forestSoft/70 border border-stall-forest/15 rounded-xl p-4">
+                    <p class="font-semibold text-stall-forest mb-1.5 flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-4 h-4"></i>
+                        Unterstützte Google-Sheets-Spalten
+                    </p>
+                    <p class="text-xs text-stone-700 leading-relaxed">
+                        Deine Tabelle sollte in der ersten Zeile folgende Überschriften haben:<br>
+                        <code class="inline-block mt-1 bg-white px-2 py-0.5 rounded border border-stall-border text-stall-forest font-medium">Name, Rasse, Geschlecht, Farbe, BildURL, Level, MaxLevel, Generation, Favorit</code>
+                    </p>
+                </div>
+
+                <!-- 1. Google Sheets veröffentlichte CSV URL -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-stall-wood">1. Aus Google Sheets live laden (CSV-URL)</label>
+                    <p class="text-xs text-stall-woodLight">In Google Sheets: <em>Datei &rarr; Freigeben &rarr; Im Web veröffentlichen &rarr; Als CSV (.csv)</em> und den Link hier einfügen.</p>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="googleSheetUrlInput" placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv" class="flex-1 px-3.5 py-2 rounded-xl bg-stall-bg border border-stall-border text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-stall-forest/30">
+                        <button onclick="syncFromGoogleSheetUrl()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-stall-forest hover:bg-stall-forestLight text-white font-semibold text-xs sm:text-sm transition shrink-0 cursor-pointer">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            <span>Laden</span>
+                        </button>
+                    </div>
+                </div>
+
+                <hr class="border-stall-surface">
+
+                <!-- 2. Lokale CSV Datei importieren & exportieren -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-stall-bg p-4 rounded-xl border border-stall-border space-y-2.5">
+                        <p class="text-xs font-bold uppercase tracking-wider text-stall-wood">2. CSV-Datei importieren</p>
+                        <p class="text-xs text-stall-woodLight">Lade eine heruntergeladene .csv-Datei von deinem Computer hoch.</p>
+                        <label class="inline-flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-white hover:bg-stall-surface border border-stall-border text-stall-forest font-semibold text-xs transition cursor-pointer">
+                            <i data-lucide="upload" class="w-4 h-4"></i>
+                            <span>CSV auswählen</span>
+                            <input type="file" accept=".csv,text/csv" onchange="importCsvFile(event)" class="hidden">
+                        </label>
+                    </div>
+
+                    <div class="bg-stall-bg p-4 rounded-xl border border-stall-border space-y-2.5">
+                        <p class="text-xs font-bold uppercase tracking-wider text-stall-wood">3. CSV-Datei exportieren</p>
+                        <p class="text-xs text-stall-woodLight">Exportiere deine aktuelle Herde, um sie wieder in Google Sheets zu importieren.</p>
+                        <button onclick="exportToCsv()" class="inline-flex items-center justify-center gap-2 w-full px-3 py-2 rounded-xl bg-stall-gold hover:bg-[#b58b38] text-white font-semibold text-xs transition cursor-pointer">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Als CSV speichern</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. Beispiel-Daten wiederherstellen -->
+                <div class="pt-2 flex items-center justify-between text-xs">
+                    <span class="text-stall-woodLight">Möchtest du die Start-Pferde zurückholen?</span>
+                    <button onclick="resetToSampleData()" class="text-stall-wood hover:text-stall-forest underline font-medium cursor-pointer">Beispiel-Daten laden</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Löschen bestätigen (statt confirm()) -->
+    <div id="deleteModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+        <div class="bg-stall-card w-full max-w-sm rounded-2xl border border-stall-border shadow-2xl p-6 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="font-serif text-lg font-bold text-stall-forest">Pferd entfernen?</h3>
+                <p class="text-sm text-stall-woodLight mt-1">Möchtest du <strong id="deleteHorseName" class="text-stall-forest"></strong> wirklich aus deiner Herde löschen?</p>
+            </div>
+            <div class="flex gap-2.5 pt-2">
+                <button onclick="closeDeleteModal()" class="flex-1 px-4 py-2 rounded-xl bg-stall-surface hover:bg-stall-border text-stall-wood text-sm font-medium transition cursor-pointer">Abbrechen</button>
+                <button onclick="confirmDeleteHorse()" class="flex-1 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition cursor-pointer">Löschen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Benachrichtigung -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div id="toastInner" class="bg-stall-forest text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium border border-white/10">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-300 shrink-0"></i>
+            <span id="toastMessage">Gespeichert</span>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // DATEN & ZUSTAND
+        // ============================================================
+        const STORAGE_KEY = 'pferdestall_db_v1';
+        const SHEET_URL_KEY = 'pferdestall_sheet_url';
+
+        const SAMPLE_HORSES = [
+            {
+                id: 'h-1',
+                name: 'Midnight Eclipse',
+                breed: 'Friese',
+                gender: 'Hengst',
+                color: 'Rappe',
+                imageUrl: '',
+                level: 15,
+                maxLevel: true,
+                generation: 'Gen 3',
+                favorite: true
+            },
+            {
+                id: 'h-2',
+                name: 'Autumn Breeze',
+                breed: 'Jorviksches Warmblut',
+                gender: 'Stute',
+                color: 'Dunkelbrauner',
+                imageUrl: '',
+                level: 12,
+                maxLevel: false,
+                generation: 'Gen 3',
+                favorite: true
+            },
+            {
+                id: 'h-3',
+                name: 'FrostyFjord',
+                breed: 'Isländer',
+                gender: 'Wallach',
+                color: 'Apfelschimmel',
+                imageUrl: '',
+                level: 15,
+                maxLevel: true,
+                generation: 'Gen 3',
+                favorite: false
+            },
+            {
+                id: 'h-4',
+                name: 'Sunbeam Gold',
+                breed: 'Haflinger',
+                gender: 'Stute',
+                color: 'Palomino',
+                imageUrl: '',
+                level: 8,
+                maxLevel: false,
+                generation: 'Gen 3',
+                favorite: false
+            },
+            {
+                id: 'h-5',
+                name: 'Cinder Flame',
+                breed: 'Andalusier',
+                gender: 'Hengst',
+                color: 'Fuchs',
+                imageUrl: '',
+                level: 15,
+                maxLevel: true,
+                generation: 'Gen 3',
+                favorite: true
+            },
+            {
+                id: 'h-6',
+                name: 'Silver Whisper',
+                breed: 'Araber',
+                gender: 'Stute',
+                color: 'Schimmel',
+                imageUrl: '',
+                level: 4,
+                maxLevel: false,
+                generation: 'Gen 2',
+                favorite: false
+            }
+        ];
+
+        let horses = [];
+        let viewMode = 'cards'; // 'cards' | 'table'
+        let quickFilters = { fav: false, max: false };
+        let deleteTargetId = null;
+
+        // ============================================================
+        // INITIALISIERUNG
+        // ============================================================
+        window.onload = function () {
+            loadFromStorage();
+            const savedUrl = localStorage.getItem(SHEET_URL_KEY);
+            if (savedUrl) {
+                document.getElementById('googleSheetUrlInput').value = savedUrl;
+            }
+            populateBreedFilter();
+            renderHorses();
+            lucide.createIcons();
+        };
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    horses = JSON.parse(raw);
+                } else {
+                    horses = [...SAMPLE_HORSES];
+                    saveToStorage();
+                }
+            } catch (e) {
+                console.error('Fehler beim Laden:', e);
+                horses = [...SAMPLE_HORSES];
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(horses));
+            } catch (e) {
+                console.error('Fehler beim Speichern:', e);
+            }
+        }
+
+        // ============================================================
+        // FELLFARBEN-LOGIK FÜR AUTOMATISCHE FALLBACK-GRAFIK (SVG)
+        // ============================================================
+        function getCoatPalette(colorStr = '') {
+            const c = colorStr.toLowerCase();
+            if (c.includes('rappe') || c.includes('schwarz') || c.includes('black')) {
+                return { bg: '#2C2E33', horse: '#18191C', mane: '#0D0E10', accent: '#484B54', text: '#F3F4F6' };
+            }
+            if (c.includes('schimmel') || c.includes('weiß') || c.includes('weiss') || c.includes('grey') || c.includes('gray')) {
+                return { bg: '#DDE2E5', horse: '#F8F9FA', mane: '#CFD6DC', accent: '#ADB5BD', text: '#374151' };
+            }
+            if (c.includes('fuchs') || c.includes('kastanie') || c.includes('chestnut') || c.includes('rot')) {
+                return { bg: '#EED9C4', horse: '#A34A28', mane: '#6E2D14', accent: '#C46842', text: '#5C2611' };
+            }
+            if (c.includes('palomino') || c.includes('isabell') || c.includes('gold') || c.includes('cremello')) {
+                return { bg: '#F2E7CE', horse: '#D9B36C', mane: '#F7F1E1', accent: '#C49A45', text: '#5C461B' };
+            }
+            if (c.includes('falbe') || c.includes('buckskin') || c.includes('dun')) {
+                return { bg: '#E8DFC8', horse: '#BFA065', mane: '#3B2C20', accent: '#9E7F47', text: '#4A391E' };
+            }
+            if (c.includes('dunkelbraun')) {
+                return { bg: '#DFD3C3', horse: '#4A3022', mane: '#26170F', accent: '#6B4631', text: '#2B1B12' };
+            }
+            if (c.includes('schecke') || c.includes('pinto') || c.includes('paint')) {
+                return { bg: '#E5DDD0', horse: '#F7F5F0', mane: '#4A3326', accent: '#6B4B39', text: '#3B271D', pinto: true };
+            }
+            // Standard: Brauner
+            return { bg: '#E7DACB', horse: '#7A4928', mane: '#2E1A0E', accent: '#965F39', text: '#3E2311' };
+        }
+
+        function createFallbackHorseSVG(colorStr = '', breed = '') {
+            const p = getCoatPalette(colorStr);
+            const pintoPatch = p.pinto
+                ? `<path d="M98 76 C112 72, 128 84, 122 104 C112 108, 96 102, 92 90 Z" fill="${p.accent}" opacity="0.9"/>
+                   <path d="M138 78 C152 76, 162 88, 156 102 C146 104, 136 96, 138 78 Z" fill="${p.mane}" opacity="0.85"/>`
+                : '';
+
+            return `
+            <div class="w-full h-full flex items-center justify-center relative select-none" style="background: linear-gradient(135deg, ${p.bg} 0%, #EFE8DC 100%);">
+                <svg viewBox="0 0 240 150" class="w-44 h-28 drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Boden-Schatten -->
+                    <ellipse cx="122" cy="134" rx="68" ry="6" fill="rgba(0,0,0,0.08)" />
+                    <!-- Schweif -->
+                    <path d="M168 78 C190 78, 200 100, 194 126 C188 118, 182 104, 172 95 Z" fill="${p.mane}" />
+                    <!-- Beine hinten -->
+                    <path d="M150 96 L154 132 L162 132 L160 95 Z" fill="${p.accent}" />
+                    <path d="M138 98 L134 132 L142 132 L148 96 Z" fill="${p.horse}" />
+                    <!-- Beine vorne -->
+                    <path d="M88 94 L82 132 L90 132 L98 94 Z" fill="${p.accent}" />
+                    <path d="M74 90 L70 132 L78 132 L85 90 Z" fill="${p.horse}" />
+                    <!-- Körper -->
+                    <path d="M68 82 C68 62, 108 66, 138 68 C162 68, 174 74, 174 88 C174 102, 152 106, 126 105 C96 104, 68 100, 68 82 Z" fill="${p.horse}" />
+                    ${pintoPatch}
+                    <!-- Hals & Kopf -->
+                    <path d="M66 86 L54 44 C52 38, 56 32, 62 34 L76 38 L88 74 Z" fill="${p.horse}" />
+                    <!-- Kopf -->
+                    <path d="M56 34 L34 44 C30 46, 30 52, 34 54 L48 56 L62 46 Z" fill="${p.horse}" />
+                    <!-- Ohren -->
+                    <path d="M54 36 L52 24 L60 32 Z" fill="${p.horse}" />
+                    <path d="M60 34 L61 23 L67 34 Z" fill="${p.accent}" />
+                    <!-- Mähne -->
+                    <path d="M64 34 C76 42, 86 58, 92 72 L82 74 C76 62, 68 48, 58 40 Z" fill="${p.mane}" />
+                    <!-- Auge -->
+                    <circle cx="51" cy="43" r="1.8" fill="#FFFFFF" opacity="0.85" />
+                    <circle cx="50.5" cy="43" r="1" fill="#111111" />
+                </svg>
+                ${breed ? `<span class="absolute bottom-2 right-2.5 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/75 text-stall-wood backdrop-blur-sm">${escapeHtml(breed)}</span>` : ''}
+            </div>`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text || '';
+            return div.innerHTML;
+        }
+
+        function getGenderBadge(gender = '') {
+            const g = (gender || '').toLowerCase();
+            if (g.includes('stute') || g.includes('mare') || g === 'f' || g === 'w') {
+                return { symbol: '♀', label: 'Stute', classes: 'bg-rose-50 text-rose-700 border-rose-200' };
+            }
+            if (g.includes('hengst') || g.includes('stallion') || g === 'm') {
+                return { symbol: '♂', label: 'Hengst', classes: 'bg-sky-50 text-sky-700 border-sky-200' };
+            }
+            if (g.includes('wallach') || g.includes('gelding')) {
+                return { symbol: '⚲', label: 'Wallach', classes: 'bg-amber-50 text-amber-800 border-amber-200' };
+            }
+            return { symbol: '•', label: gender || 'Unbekannt', classes: 'bg-stall-surface text-stall-wood border-stall-border' };
+        }
+
+        function updateStats() {
+            document.getElementById('statTotal').textContent = horses.length;
+            document.getElementById('statFavorites').textContent = horses.filter(h => h.favorite).length;
+            document.getElementById('statMaxLevel').textContent = horses.filter(h => h.maxLevel || h.level >= 15).length;
+        }
+
+        function toggleQuickFilter(type) {
+            quickFilters[type] = !quickFilters[type];
+            const favBtn = document.getElementById('toggleFavBtn');
+            const maxBtn = document.getElementById('toggleMaxBtn');
+
+            if (quickFilters.fav) {
+                favBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-rose-300 bg-rose-50 text-rose-700 transition cursor-pointer';
+            } else {
+                favBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stall-border bg-stall-bg text-stall-wood hover:border-rose-300 transition cursor-pointer';
+            }
+
+            if (quickFilters.max) {
+                maxBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stall-gold bg-stall-goldSoft text-stall-wood transition cursor-pointer';
+            } else {
+                maxBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stall-border bg-stall-bg text-stall-wood hover:border-stall-gold transition cursor-pointer';
+            }
+
+            renderHorses();
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('filterBreed').value = '';
+            document.getElementById('filterGender').value = '';
+            document.getElementById('filterGen').value = '';
+            quickFilters.fav = false;
+            quickFilters.max = false;
+            document.getElementById('toggleFavBtn').className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stall-border bg-stall-bg text-stall-wood hover:border-rose-300 transition cursor-pointer';
+            document.getElementById('toggleMaxBtn').className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-stall-border bg-stall-bg text-stall-wood hover:border-stall-gold transition cursor-pointer';
+            renderHorses();
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode;
+            const cardsBtn = document.getElementById('viewCardsBtn');
+            const tableBtn = document.getElementById('viewTableBtn');
+            const activeClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold bg-white text-stall-forest shadow-sm transition cursor-pointer';
+            const inactiveClass = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold text-stall-woodLight hover:text-stall-forest transition cursor-pointer';
+
+            cardsBtn.className = mode === 'cards' ? activeClass : inactiveClass;
+            tableBtn.className = mode === 'table' ? activeClass : inactiveClass;
+            renderHorses();
+        }
+
+        function getFilteredHorses() {
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            const breedFilter = document.getElementById('filterBreed').value;
+            const genderFilter = document.getElementById('filterGender').value;
+            const genFilter = document.getElementById('filterGen').value;
+
+            const hasActiveFilter = Boolean(q || breedFilter || genderFilter || genFilter || quickFilters.fav || quickFilters.max);
+            document.getElementById('resetFilterBtn').classList.toggle('hidden', !hasActiveFilter);
+
+            return horses.filter(h => {
+                if (q) {
+                    const hay = `${h.name} ${h.breed} ${h.color} ${h.gender || ''}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                if (breedFilter && h.breed !== breedFilter) return false;
+                if (genderFilter && h.gender !== genderFilter) return false;
+                if (genFilter && h.generation !== genFilter) return false;
+                if (quickFilters.fav && !h.favorite) return false;
+                if (quickFilters.max && !(h.maxLevel || h.level >= 15)) return false;
+                return true;
+            });
+        }
+
+        function renderHorses() {
+            updateStats();
+            const filtered = getFilteredHorses();
+            const cardsView = document.getElementById('cardsView');
+            const tableView = document.getElementById('tableView');
+            const emptyState = document.getElementById('emptyState');
+
+            document.getElementById('resultCount').textContent =
+                `${filtered.length} von ${horses.length} ${horses.length === 1 ? 'Pferd' : 'Pferden'} angezeigt`;
+
+            if (filtered.length === 0) {
+                cardsView.classList.add('hidden');
+                tableView.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            if (viewMode === 'cards') {
+                cardsView.classList.remove('hidden');
+                tableView.classList.add('hidden');
+                cardsView.innerHTML = filtered.map(renderCard).join('');
+            } else {
+                cardsView.classList.add('hidden');
+                tableView.classList.remove('hidden');
+                document.getElementById('tableBody').innerHTML = filtered.map(renderTableRow).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function renderCard(h) {
+            const isMax = h.maxLevel || h.level >= 15;
+            const genderInfo = getGenderBadge(h.gender);
+            const mediaContent = h.imageUrl
+                ? `<img src="${escapeHtml(h.imageUrl)}" alt="${escapeHtml(h.name)}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML = createFallbackHorseSVG('${escapeHtml(h.color)}', '${escapeHtml(h.breed)}')">`
+                : createFallbackHorseSVG(h.color, h.breed);
+
+            const levelPct = Math.min(100, Math.round(((h.level || 1) / 15) * 100));
+
+            return `
+            <article class="bg-stall-card rounded-2xl border border-stall-border overflow-hidden shadow-sm card-hover flex flex-col">
+                <!-- Bild-Bereich -->
+                <div class="relative h-44 bg-stall-surface overflow-hidden">
+                    ${mediaContent}
+
+                    <!-- Generation Badge -->
+                    <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-stall-forest/85 text-white backdrop-blur-sm">
+                        ${escapeHtml(h.generation || 'Gen 3')}
+                    </span>
+
+                    <!-- Favorit Button -->
+                    <button onclick="toggleFavorite('${h.id}')" title="${h.favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}" class="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 hover:bg-white shadow-sm flex items-center justify-center transition cursor-pointer">
+                        <i data-lucide="heart" class="w-4 h-4 ${h.favorite ? 'fill-rose-500 text-rose-500' : 'text-stall-woodLight'}"></i>
+                    </button>
+                </div>
+
+                <!-- Inhalt -->
+                <div class="p-4 flex-1 flex flex-col">
+                    <div class="flex items-start justify-between gap-2 mb-1">
+                        <h3 class="font-serif text-lg font-bold text-stall-forest leading-tight truncate" title="${escapeHtml(h.name)}">${escapeHtml(h.name)}</h3>
+                        ${isMax ? `<span class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-stall-goldSoft text-stall-gold border border-stall-gold/30"><i data-lucide="award" class="w-3 h-3"></i>MAX</span>` : ''}
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${genderInfo.classes}">
+                            <span>${genderInfo.symbol}</span>
+                            <span>${escapeHtml(genderInfo.label)}</span>
+                        </span>
+                        <span class="text-xs font-medium text-stall-wood">${escapeHtml(h.breed)}</span>
+                        <span class="text-xs text-stall-woodLight">&bull; ${escapeHtml(h.color)}</span>
+                    </div>
+
+                    <!-- Level Fortschritt -->
+                    <div class="mt-auto space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-stall-woodLight font-medium">Level</span>
+                            <span class="font-bold ${isMax ? 'text-stall-gold' : 'text-stall-forest'}">${h.level} / 15</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-stall-surface rounded-full overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-300 ${isMax ? 'bg-stall-gold' : 'bg-stall-forest'}" style="width: ${levelPct}%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Aktionen -->
+                    <div class="flex items-center justify-end gap-1.5 pt-3 mt-3 border-t border-stall-surface">
+                        <button onclick="openHorseModal('${h.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-stall-forest hover:bg-stall-forestSoft transition cursor-pointer">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            <span>Bearbeiten</span>
+                        </button>
+                        <button onclick="openDeleteModal('${h.id}')" class="inline-flex items-center gap-1 p-1.5 rounded-lg text-stall-woodLight hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer" title="Löschen">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            </article>`;
+        }
+
+        function renderTableRow(h) {
+            const isMax = h.maxLevel || h.level >= 15;
+            const genderInfo = getGenderBadge(h.gender);
+            return `
+            <tr class="hover:bg-stall-bg/60 transition">
+                <td class="py-3 px-4 text-center">
+                    <button onclick="toggleFavorite('${h.id}')" class="p-1.5 rounded-lg hover:bg-rose-50 transition cursor-pointer">
+                        <i data-lucide="heart" class="w-4 h-4 ${h.favorite ? 'fill-rose-500 text-rose-500' : 'text-stall-woodLight'}"></i>
+                    </button>
+                </td>
+                <td class="py-3 px-4 font-semibold text-stall-forest">${escapeHtml(h.name)}</td>
+                <td class="py-3 px-4">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${genderInfo.classes}">
+                        <span>${genderInfo.symbol}</span>
+                        <span>${escapeHtml(genderInfo.label)}</span>
+                    </span>
+                </td>
+                <td class="py-3 px-4 text-stone-700">${escapeHtml(h.breed)}</td>
+                <td class="py-3 px-4 text-stall-woodLight">${escapeHtml(h.color)}</td>
+                <td class="py-3 px-4">
+                    <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-stall-surface text-stall-wood">${escapeHtml(h.generation || 'Gen 3')}</span>
+                </td>
+                <td class="py-3 px-4">
+                    <div class="flex items-center gap-2">
+                        <span class="font-semibold ${isMax ? 'text-stall-gold' : 'text-stall-forest'}">Lvl ${h.level}</span>
+                        ${isMax ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stall-goldSoft text-stall-gold">MAX</span>` : ''}
+                    </div>
+                </td>
+                <td class="py-3 px-4 text-right whitespace-nowrap">
+                    <button onclick="openHorseModal('${h.id}')" class="p-1.5 rounded-lg text-stall-forest hover:bg-stall-forestSoft transition cursor-pointer" title="Bearbeiten">
+                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="openDeleteModal('${h.id}')" class="p-1.5 rounded-lg text-stall-woodLight hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer" title="Löschen">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </td>
+            </tr>`;
+        }
+
+        // ============================================================
+        // CRUD AKTIONEN (HINZUFÜGEN, BEARBEITEN, LÖSCHEN, FAVORIT)
+        // ============================================================
+        function toggleFavorite(id) {
+            const horse = horses.find(h => h.id === id);
+            if (!horse) return;
+            horse.favorite = !horse.favorite;
+            saveToStorage();
+            renderHorses();
+        }
+
+        function openHorseModal(id = null) {
+            const modal = document.getElementById('horseModal');
+            const title = document.getElementById('horseModalTitle');
+            document.getElementById('horseForm').reset();
+
+            if (id) {
+                const h = horses.find(item => item.id === id);
+                if (!h) return;
+                title.textContent = 'Pferd bearbeiten';
+                document.getElementById('horseId').value = h.id;
+                document.getElementById('fieldName').value = h.name;
+                document.getElementById('fieldBreed').value = h.breed;
+                document.getElementById('fieldColor').value = h.color;
+                document.getElementById('fieldGender').value = h.gender || 'Stute';
+                document.getElementById('fieldGen').value = h.generation || 'Gen 3';
+                document.getElementById('fieldImageUrl').value = h.imageUrl || '';
+                document.getElementById('fieldLevel').value = h.level || 1;
+                document.getElementById('fieldMaxLevel').checked = Boolean(h.maxLevel || h.level >= 15);
+                document.getElementById('fieldFavorite').checked = Boolean(h.favorite);
+            } else {
+                title.textContent = 'Neues Pferd hinzufügen';
+                document.getElementById('horseId').value = '';
+                document.getElementById('fieldGender').value = 'Stute';
+                document.getElementById('fieldLevel').value = 1;
+                document.getElementById('fieldGen').value = 'Gen 3';
+            }
+
+            updateFormPreview();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeHorseModal() {
+            const modal = document.getElementById('horseModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function updateFormPreview() {
+            const box = document.getElementById('formImagePreviewBox');
+            const url = document.getElementById('fieldImageUrl').value.trim();
+            const color = document.getElementById('fieldColor').value.trim();
+            const breed = document.getElementById('fieldBreed').value.trim();
+
+            if (url) {
+                box.innerHTML = `<img src="${escapeHtml(url)}" alt="Vorschau" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML = createFallbackHorseSVG('${escapeHtml(color)}', '${escapeHtml(breed)}')">`;
+            } else {
+                box.innerHTML = createFallbackHorseSVG(color, breed);
+            }
+        }
+
+        function handleLevelInput() {
+            const lvl = parseInt(document.getElementById('fieldLevel').value, 10);
+            document.getElementById('fieldMaxLevel').checked = lvl >= 15;
+        }
+
+        function handleMaxLevelCheckbox() {
+            const isMax = document.getElementById('fieldMaxLevel').checked;
+            if (isMax) {
+                document.getElementById('fieldLevel').value = 15;
+            }
+        }
+
+        function saveHorse(event) {
+            event.preventDefault();
+            const id = document.getElementById('horseId').value;
+            const levelVal = Math.min(15, Math.max(1, parseInt(document.getElementById('fieldLevel').value, 10) || 1));
+            const maxVal = document.getElementById('fieldMaxLevel').checked || levelVal >= 15;
+
+            const data = {
+                id: id || ('h-' + Date.now()),
+                name: document.getElementById('fieldName').value.trim(),
+                breed: document.getElementById('fieldBreed').value.trim(),
+                gender: document.getElementById('fieldGender').value,
+                color: document.getElementById('fieldColor').value.trim(),
+                generation: document.getElementById('fieldGen').value,
+                imageUrl: document.getElementById('fieldImageUrl').value.trim(),
+                level: maxVal ? 15 : levelVal,
+                maxLevel: maxVal,
+                favorite: document.getElementById('fieldFavorite').checked
+            };
+
+            if (id) {
+                const idx = horses.findIndex(h => h.id === id);
+                if (idx !== -1) horses[idx] = data;
+                showToast(`"${data.name}" wurde aktualisiert.`);
+            } else {
+                horses.unshift(data);
+                showToast(`"${data.name}" wurde in die Herde aufgenommen.`);
+            }
+
+            saveToStorage();
+            populateBreedFilter();
+            renderHorses();
+            closeHorseModal();
+        }
+
+        function openDeleteModal(id) {
+            const h = horses.find(item => item.id === id);
+            if (!h) return;
+            deleteTargetId = id;
+            document.getElementById('deleteHorseName').textContent = h.name;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            deleteTargetId = null;
+            const modal = document.getElementById('deleteModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmDeleteHorse() {
+            if (!deleteTargetId) return;
+            const target = horses.find(h => h.id === deleteTargetId);
+            horses = horses.filter(h => h.id !== deleteTargetId);
+            saveToStorage();
+            populateBreedFilter();
+            renderHorses();
+            closeDeleteModal();
+            if (target) showToast(`"${target.name}" wurde entfernt.`);
+        }
+
+        // ============================================================
+        // GOOGLE SHEETS SYNC & CSV IMPORT / EXPORT
+        // ============================================================
+        function openSyncModal() {
+            const modal = document.getElementById('syncModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeSyncModal() {
+            const modal = document.getElementById('syncModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function parseCsvText(csvText) {
+            // Einfacher, robuster CSV-Parser (unterstützt Komma & Semikolon sowie Anführungszeichen)
+            const lines = csvText.split(/\r?\n/).filter(l => l.trim().length > 0);
+            if (lines.length < 2) return [];
+
+            const delimiter = lines[0].includes(';') && !lines[0].includes(',') ? ';' : ',';
+
+            const splitRow = (row) => {
+                const result = [];
+                let current = '';
+                let inQuotes = false;
+                for (let i = 0; i < row.length; i++) {
+                    const ch = row[i];
+                    if (ch === '"') {
+                        if (inQuotes && row[i + 1] === '"') {
+                            current += '"';
+                            i++;
+                        } else {
+                            inQuotes = !inQuotes;
+                        }
+                    } else if (ch === delimiter && !inQuotes) {
+                        result.push(current.trim());
+                        current = '';
+                    } else {
+                        current += ch;
+                    }
+                }
+                result.push(current.trim());
+                return result;
+            };
+
+            const headers = splitRow(lines[0]).map(h => h.toLowerCase().replace(/[^a-zäöüß]/g, ''));
+            const findCol = (keywords) => headers.findIndex(h => keywords.some(k => h.includes(k)));
+
+            const colName = findCol(['name']);
+            const colBreed = findCol(['rasse', 'breed']);
+            const colGender = findCol(['geschlecht', 'gender', 'sex']);
+            const colColor = findCol(['farbe', 'fell', 'color']);
+            const colImg = findCol(['bild', 'url', 'img', 'image']);
+            const colLvl = findCol(['level', 'lvl']);
+            const colMax = findCol(['max']);
+            const colGen = findCol(['gen']);
+            const colFav = findCol(['fav', 'stern', 'herz']);
+
+            const parseBool = (val) => ['ja', 'true', '1', 'yes', 'x', 'wahr'].includes((val || '').toLowerCase());
+
+            const parsed = [];
+            for (let i = 1; i < lines.length; i++) {
+                const cells = splitRow(lines[i]);
+                const name = colName >= 0 ? cells[colName] : cells[0];
+                if (!name) continue;
+
+                const lvl = colLvl >= 0 ? (parseInt(cells[colLvl], 10) || 1) : 1;
+                const isMax = colMax >= 0 ? parseBool(cells[colMax]) : lvl >= 15;
+
+                parsed.push({
+                    id: 'h-csv-' + Date.now() + '-' + i,
+                    name: name,
+                    breed: colBreed >= 0 ? (cells[colBreed] || 'Unbekannt') : 'Unbekannt',
+                    gender: colGender >= 0 ? (cells[colGender] || 'Stute') : 'Stute',
+                    color: colColor >= 0 ? (cells[colColor] || 'Brauner') : 'Brauner',
+                    imageUrl: colImg >= 0 ? (cells[colImg] || '') : '',
+                    level: isMax ? 15 : Math.min(15, Math.max(1, lvl)),
+                    maxLevel: isMax,
+                    generation: colGen >= 0 ? (cells[colGen] || 'Gen 3') : 'Gen 3',
+                    favorite: colFav >= 0 ? parseBool(cells[colFav]) : false
+                });
+            }
+            return parsed;
+        }
+
+        async function syncFromGoogleSheetUrl() {
+            const url = document.getElementById('googleSheetUrlInput').value.trim();
+            if (!url) {
+                showToast('Bitte gib eine gültige Google-Sheets-CSV-URL ein.', true);
+                return;
+            }
+
+            try {
+                localStorage.setItem(SHEET_URL_KEY, url);
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const text = await res.text();
+                const imported = parseCsvText(text);
+
+                if (imported.length === 0) {
+                    showToast('Keine gültigen Pferde-Daten in der CSV gefunden.', true);
+                    return;
+                }
+
+                horses = imported;
+                saveToStorage();
+                populateBreedFilter();
+                renderHorses();
+                closeSyncModal();
+                showToast(`${imported.length} Pferde aus Google Sheets geladen!`);
+                document.getElementById('lastSyncInfo').textContent = 'Zuletzt aus Google Sheets synchronisiert';
+            } catch (err) {
+                console.error(err);
+                showToast('Abruf fehlgeschlagen. Prüfe den Link oder nutze den CSV-Import.', true);
+            }
+        }
+
+        function importCsvFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const imported = parseCsvText(e.target.result);
+                if (imported.length === 0) {
+                    showToast('CSV-Datei konnte nicht gelesen werden.', true);
+                    return;
+                }
+                horses = imported;
+                saveToStorage();
+                populateBreedFilter();
+                renderHorses();
+                closeSyncModal();
+                showToast(`${imported.length} Pferde aus CSV importiert!`);
+            };
+            reader.readAsText(file, 'UTF-8');
+            event.target.value = '';
+        }
+
+        function exportToCsv() {
+            const headers = ['Name', 'Rasse', 'Geschlecht', 'Farbe', 'BildURL', 'Level', 'MaxLevel', 'Generation', 'Favorit'];
+            const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+            const rows = horses.map(h => [
+                escapeCsv(h.name),
+                escapeCsv(h.breed),
+                escapeCsv(h.gender || 'Stute'),
+                escapeCsv(h.color),
+                escapeCsv(h.imageUrl),
+                h.level,
+                h.maxLevel ? 'Ja' : 'Nein',
+                escapeCsv(h.generation),
+                h.favorite ? 'Ja' : 'Nein'
+            ].join(','));
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `meine_herde_${new Date().toISOString().slice(0, 10)}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('CSV-Datei wurde heruntergeladen.');
+        }
+
+        function resetToSampleData() {
+            horses = [...SAMPLE_HORSES];
+            saveToStorage();
+            populateBreedFilter();
+            renderHorses();
+            closeSyncModal();
+            showToast('Beispiel-Pferde wurden wiederhergestellt.');
+        }
+
+        // ============================================================
+        // TOAST
+        // ============================================================
+        let toastTimer = null;
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const inner = document.getElementById('toastInner');
+            document.getElementById('toastMessage').textContent = msg;
+
+            inner.className = isError
+                ? 'bg-rose-700 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium border border-white/10'
+                : 'bg-stall-forest text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium border border-white/10';
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
